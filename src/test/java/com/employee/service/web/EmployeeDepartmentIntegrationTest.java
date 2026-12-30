@@ -1,5 +1,6 @@
 package com.employee.service.web;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -65,6 +66,27 @@ class EmployeeDepartmentIntegrationTest {
         mockMvc.perform(get("/api/employees").param("departmentId", String.valueOf(engineeringId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == %d)]".formatted(employeeId), hasSize(0)));
+    }
+
+    @Test
+    void listingAllEmployeesWithoutDepartmentFilterIncludesDepartmentDetails() throws Exception {
+        long departmentId = createDepartment("Research-" + System.nanoTime());
+        String createBody = "{\"name\": \"Katherine Johnson\", \"email\": \"katherine-%d@example.com\", \"departmentId\": %d}"
+                .formatted(System.nanoTime(), departmentId);
+
+        String response = mockMvc.perform(post("/api/employees")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long employeeId = objectMapper.readTree(response).get("id").asLong();
+
+        // regression test: the unfiltered list must not throw LazyInitializationException
+        // when mapping each Employee's department to a response DTO outside the transaction
+        mockMvc.perform(get("/api/employees").param("size", "500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == %d)].departmentId".formatted(employeeId))
+                        .value(hasItem((int) departmentId)));
     }
 
     @Test

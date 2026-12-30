@@ -37,7 +37,7 @@ public class EmployeeService {
             departmentService.getOrThrow(departmentId);
             return employeeRepository.findByDepartmentId(departmentId, pageable);
         }
-        return employeeRepository.findAll(pageable);
+        return employeeRepository.findAllWithDepartment(pageable);
     }
 
     @Transactional(readOnly = true)
